@@ -17,6 +17,7 @@ const ban = P.BanMembers;
 const channel = {type:O.Channel,name:"channel",description:"Private staff text channel",required:true,channel_types:[ChannelType.GuildText]};
 const role = {type:O.Role,name:"role",description:"Dedicated mute role",required:true};
 const guildId = text("server","Server ID (required in direct messages)",false,20);
+const page = int("page","Page number",1,1000,false);
 const severity = {type:O.Integer,name:"points",description:"Warning points",required:false,min_value:1,max_value:10};
 const category = {type:O.String,name:"category",description:"Log category",required:false,choices:["moderation","ban","tempban","kick","warn","verbalwarn","timeout","mute","purge","case","appeal","config"].map(value=>({name:value,value}))};
 export const commands = [
@@ -32,13 +33,13 @@ export const commands = [
   command("warn","Issue a formal warning",[user,reason,severity],mod),
   command("verbalwarn","Record a verbal warning",[user,reason],mod),
   command("unwarn","Revoke an active warning",[number,reason],mod),
-  command("warnings","List warnings and active points",[user],mod),
-  command("history","View recent moderation cases",[user],mod),
-  command("discipline","View warning points and case counts",[user],mod),
-  command("myhistory","View your own recent sanctions",[],undefined),
+  command("warnings","List warnings and active points",[user,page],mod),
+  command("history","View recent moderation cases",[user,page],mod),
+  command("discipline","View warning points and case counts",[user,page],mod),
+  command("myhistory","View your own recent sanctions",[page],undefined),
   command("case","Manage moderation cases",[
-    sub("view","View a case",[number]),sub("list","List recent cases"),
-    sub("search","Find cases by user",[user]),sub("reason","Amend a reason",[number,reason]),
+    sub("view","View a case",[number]),sub("list","List recent cases",[page]),sub("review","List cases needing manual review",[page]),
+    sub("search","Find cases by user",[user,page]),sub("reason","Amend a reason",[number,reason]),
     sub("revoke","Revoke a supported active sanction",[number,reason,confirm]),
     sub("events","View the case audit history",[number])
   ],mod),

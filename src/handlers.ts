@@ -3,8 +3,8 @@ import {ChatInputCommandInteraction,ChannelType,EmbedBuilder,PermissionFlagsBits
 import {db} from "./db.js";
 import {getConfig,getCase,openCase,changeCase,complete,logCase,caseEmbed,auditReason} from "./cases.js";
 import {sanction,sanctionNames,revoke} from "./moderation.js";
-import {requirePermission} from "./permissions.js";
-import {UserError,limitText,safeText,validSnowflake} from "./core.js";
+import {requirePermission,requireFreshPermission} from "./permissions.js";
+import {UserError,limitText,safeText,validSnowflake,cleanReason,disciplinaryKinds,isAppealable,pageOffset,canBulkDelete} from "./core.js";
 import {commands} from "./commands.js";
 import {extraCommands} from "./extra-commands.js";
 import {env} from "./config.js";
@@ -18,7 +18,7 @@ function guildRequired(i:ChatInputCommandInteraction){if(!i.inCachedGuild())thro
 const n=(i:ChatInputCommandInteraction)=>i.options.getInteger("case",true);
 const id=(i:ChatInputCommandInteraction)=>i.options.getString("id",true);
 const sub=(i:ChatInputCommandInteraction)=>i.options.getSubcommand();
-const reason=(i:ChatInputCommandInteraction)=>i.options.getString("reason",true);
+const reason=(i:ChatInputCommandInteraction)=>cleanReason(i.options.getString("reason",true));
 const target=(i:ChatInputCommandInteraction)=>i.options.getUser("user",true).id;
 export function interactionGuild(i:ChatInputCommandInteraction){
  if(i.guildId)return i.guildId;
@@ -45,27 +45,29 @@ async function info(i:ChatInputCommandInteraction):Promise<boolean>{
  case "rules":{const g=guildRequired(i);text=(await getConfig(g.id)).rules??"Rules have not been configured.";break;}
  case "serverinfo":{const g=guildRequired(i);text="**"+safeText(g.name)+"**\nID: "+g.id+"\nMembers: "+g.memberCount+"\nCreated: "+g.createdAt.toISOString().slice(0,10);break;}
  case "userinfo":{const u=i.options.getUser("user",true);text="**"+safeText(u.username)+"**\nID: "+u.id+"\nAccount created: "+u.createdAt.toISOString().slice(0,10);break;}
- case "modinfo":{requirePermission(i,staff);const g=guildRequired(i);text="Recorded actions: "+await db.moderationCase.count({where:{guildId:g.id,moderatorId:target(i)}});break;}
+ case "modinfo":{await requireFreshPermission(i,staff);const g=guildRequired(i);text="Recorded actions: "+await db.moderationCase.count({where:{guildId:g.id,moderatorId:target(i)}});break;}
  }
  if(text===undefined)return false;await answer(i,text);return true;
 }
 async function history(i:ChatInputCommandInteraction){
  const guild=guildRequired(i);
  const own=i.commandName==="myhistory";
- if(!own)requirePermission(i,staff);
+ if(!own)await requireFreshPermission(i,staff);
  const userId=own?i.user.id:target(i);
  const warning=i.commandName==="warnings"||i.commandName==="discipline";
- const where:Prisma.ModerationCaseWhereInput={guildId:guild.id,userId,...(i.commandName==="warnings"?{kind:{in:["WARN","VERBALWARN"]}}:{})};
- const records=await db.moderationCase.findMany({where,orderBy:{createdAt:"desc"},take:15});
+ const where:Prisma.ModerationCaseWhereInput={guildId:guild.id,userId,kind:{in:i.commandName==="warnings"?["WARN","VERBALWARN"]:[...disciplinaryKinds]}};
+ const page=i.options.getInteger("page")??1;
+ const records=await db.moderationCase.findMany({where,orderBy:[{createdAt:"desc"},{number:"desc"}],skip:pageOffset(page),take:10});
  const result=await db.moderationCase.aggregate({where:{guildId:guild.id,userId,status:active,kind:{in:["WARN","VERBALWARN"]},OR:[{expiresAt:null},{expiresAt:{gt:new Date()}}]},_sum:{points:true},_count:true});
- await answer(i,(warning?"Active warnings: "+result._count+" • Points: "+(result._sum.points??0)+"\n":"")+"**Recent cases**\n"+lines(records.map(caseLine)));
+ await answer(i,(warning?"Active warnings: "+result._count+" • Points: "+(result._sum.points??0)+"\n":"")+"**Recent cases • page "+page+"**\n"+lines(records.map(caseLine)));
 }
 async function caseCommand(i:ChatInputCommandInteraction){
- requirePermission(i,staff);const guild=guildRequired(i);const action=sub(i);
+ await requireFreshPermission(i,staff);const guild=guildRequired(i);const action=sub(i);
  if(action==="revoke"){await revoke(i);return;}
- if(action==="list"||action==="search"){
- const records=await db.moderationCase.findMany({where:{guildId:guild.id,...(action==="search"?{userId:target(i)}:{})},orderBy:{createdAt:"desc"},take:15});
- await answer(i,lines(records.map(caseLine)));return;
+ if(action==="list"||action==="search"||action==="review"){
+ const page=i.options.getInteger("page")??1;
+ const records=await db.moderationCase.findMany({where:{guildId:guild.id,...(action==="search"?{userId:target(i)}:action==="review"?{status:CaseStatus.REVIEW}:{})},orderBy:[{createdAt:"desc"},{number:"desc"}],skip:pageOffset(page),take:10});
+ await answer(i,"**Cases • page "+page+"**\n"+lines(records.map(caseLine)));return;
  }
  const record=await getCase(guild.id,n(i));
  if(action==="reason"){
@@ -81,7 +83,7 @@ async function caseCommand(i:ChatInputCommandInteraction){
  await i.editReply({embeds:[caseEmbed(record,true)]});
 }
 async function evidence(i:ChatInputCommandInteraction){
- requirePermission(i,staff);const g=guildRequired(i);const c=await getCase(g.id,n(i));const action=sub(i);
+ await requireFreshPermission(i,staff);const g=guildRequired(i);const c=await getCase(g.id,n(i));const action=sub(i);
  if(action==="view"){
  const records=await db.evidence.findMany({where:{caseId:c.id,removedAt:null},take:10,orderBy:{createdAt:"desc"}});
  await answer(i,lines(records.map(e=>e.id+" • "+safeText(e.label)+" • <"+e.url+">")));return;
@@ -104,7 +106,7 @@ async function evidence(i:ChatInputCommandInteraction){
  await answer(i,"Evidence removed from active view; audit retained.");
 }
 async function notes(i:ChatInputCommandInteraction){
- requirePermission(i,staff);const g=guildRequired(i);const action=sub(i);
+ await requireFreshPermission(i,staff);const g=guildRequired(i);const action=sub(i);
  if(action==="add"){
  const note=await db.staffNote.create({data:{guildId:g.id,userId:target(i),actorId:i.user.id,body:i.options.getString("body",true)}});
  await answer(i,"Private note added: "+note.id);return;
@@ -121,13 +123,13 @@ async function appeals(i:ChatInputCommandInteraction){
  const action=sub(i),guildId=interactionGuild(i);
  if(!guildId)throw new UserError("Provide the server ID when appealing in direct messages.");
  const own=["submit","status","withdraw"].includes(action);
- if(!own){guildRequired(i);requirePermission(i,P.BanMembers);}
+ if(!own){guildRequired(i);await requireFreshPermission(i,P.BanMembers);}
  if(action==="submit"){
- const c=await getCase(guildId,n(i));
- if(c.userId!==i.user.id)throw new UserError("Case not found.");
- if(!["ACTIVE","COMPLETED","EXPIRED"].includes(c.status))throw new UserError("This case is not currently appealable.");
- const existing=await db.appeal.findFirst({where:{caseId:c.id,userId:i.user.id,status:{in:["SUBMITTED","REVIEWING"]}}});
- if(existing)throw new UserError("You already have an active appeal: "+existing.id);
+ const c=await db.moderationCase.findFirst({where:{guildId,number:n(i),userId:i.user.id}});
+ if(!c)throw new UserError("Case not found.");
+ if(!isAppealable(c.kind,c.status))throw new UserError("This case is not currently appealable.");
+ const existing=await db.appeal.findFirst({where:{caseId:c.id,userId:i.user.id,status:{in:["SUBMITTED","REVIEWING","ACCEPTED","DENIED"]}}});
+ if(existing)throw new UserError("This case already has an active or decided appeal: "+existing.id);
  const a=await db.$transaction(async tx=>{
  const a=await tx.appeal.create({data:{caseId:c.id,userId:i.user.id,statement:i.options.getString("statement",true)}});
  await tx.caseEvent.create({data:{caseId:c.id,actorId:i.user.id,action:"APPEAL_SUBMITTED",details:a.id}});
@@ -142,12 +144,13 @@ async function appeals(i:ChatInputCommandInteraction){
  if(!a)throw new UserError("Appeal not found.");
  if(action==="status"){await answer(i,"Appeal "+a.id+" • "+a.status+"\nCase #"+a.record.number+(a.decision?"\nDecision: "+safeText(a.decision):""));return;}
  if(!["SUBMITTED","REVIEWING"].includes(a.status))throw new UserError("Appeal is already closed.");
- if(!own&&a.record.moderatorId===i.user.id)throw new UserError("The issuing moderator cannot review their own case.");
+ if(!own&&(a.record.moderatorId===i.user.id||a.userId===i.user.id))throw new UserError("You cannot review a case you issued or your own appeal.");
  if(!own&&a.reviewerId&&a.reviewerId!==i.user.id&&!i.memberPermissions?.has(P.ManageGuild))throw new UserError("Appeal is assigned to another reviewer.");
  const status:AppealStatus=action==="withdraw"?"WITHDRAWN":action==="review"?"REVIEWING":action==="accept"?"ACCEPTED":"DENIED";
  const decision=["accept","deny"].includes(action)?reason(i):undefined;
  await db.$transaction(async tx=>{
- await tx.appeal.update({where:{id:a.id},data:{status,...(!own?{reviewerId:i.user.id}:{}),...(decision?{decision}:{})}});
+ const result=await tx.appeal.updateMany({where:{id:a.id,status:a.status,reviewerId:a.reviewerId},data:{status,...(!own?{reviewerId:i.user.id}:{}),...(decision?{decision}:{})}});
+ if(result.count!==1)throw new UserError("Appeal changed. Reload its status before continuing.");
  await tx.caseEvent.create({data:{caseId:a.caseId,actorId:i.user.id,action:"APPEAL_"+status,details:a.id+(decision?" • "+decision:"")}});
  });
  await logCase(i.client,a.record,"appeal");
@@ -155,7 +158,7 @@ async function appeals(i:ChatInputCommandInteraction){
  await answer(i,action==="review"?"**Appeal "+a.id+"**\n"+safeText(a.statement):"Appeal updated: "+status+(status==="ACCEPTED"?". Use /case revoke separately if appropriate.":""));
 }
 async function config(i:ChatInputCommandInteraction){
- requirePermission(i,P.ManageGuild);const g=guildRequired(i);
+ await requireFreshPermission(i,P.ManageGuild);const g=guildRequired(i);
  if(i.commandName==="setup"){await answer(i,"**Setup**\n1. /config logs: choose a private staff text channel.\n2. /config mute: choose a dedicated zero-permission role; set channel denies manually.\n3. /config warnings: set warning expiration.\n4. /config language and /config rules.\n5. Test permissions and moderation in a private server.");return;}
  const action=sub(i);const c=await getConfig(g.id);
  if(action==="view"){await answer(i,"Default log: "+(c.logChannel??"not set")+"\nMute role: "+(c.muteRole??"not set")+"\nWarning expiry days: "+c.warningDays+"\nNotification language: "+c.locale+"\nRules: "+(c.rules?safeText(c.rules):"not set"));return;}
@@ -174,16 +177,16 @@ async function config(i:ChatInputCommandInteraction){
  }else if(action==="warnings")await db.guildConfig.update({where:{guildId:g.id},data:{warningDays:i.options.getInteger("days",true)}});
  else if(action==="rules")await db.guildConfig.update({where:{guildId:g.id},data:{rules:i.options.getString("content",true)}});
  else if(action==="language")await db.guildConfig.update({where:{guildId:g.id},data:{locale:i.options.getString("locale",true)}});
- await answer(i,"Configuration saved. Role mute requires correctly configured channel permission overwrites; it is not a native timeout.");
+ await answer(i,action==="mute"?"Mute role saved. Role mute requires correctly configured channel permission overwrites; it is not a native timeout.":"Configuration saved.");
 }
 async function stats(i:ChatInputCommandInteraction){
- requirePermission(i,staff);const g=guildRequired(i),action=sub(i);
+ await requireFreshPermission(i,staff);const g=guildRequired(i),action=sub(i);
  const rows=await db.moderationCase.groupBy({by:["kind","status"],where:{guildId:g.id,...(action==="user"?{userId:target(i)}:action==="moderator"?{moderatorId:target(i)}:{})},_count:{_all:true}});
  await answer(i,"**Moderation statistics**\n"+lines(rows.map(r=>r.kind+" / "+r.status+": "+r._count._all)));
 }
 async function channelAction(i:ChatInputCommandInteraction){
  const g=guildRequired(i);const purge=i.commandName==="purge";const permission=purge?P.ManageMessages:P.ManageChannels;
- requirePermission(i,permission);
+ await requireFreshPermission(i,permission);
  if(!i.channelId)throw new UserError("Channel required.");
  const ch=await g.channels.fetch(i.channelId);
  if(!ch||ch.type!==ChannelType.GuildText)throw new UserError("Use a standard server text channel.");
@@ -197,7 +200,7 @@ async function channelAction(i:ChatInputCommandInteraction){
  try{
  if(purge){
  const messages=await ch.messages.fetch({limit:i.options.getInteger("count",true)});
- const selected=messages.filter(m=>!m.pinned&&(filter==="all"||(filter==="user"&&m.author.id===target(i))||(filter==="bots"&&m.author.bot)||(filter==="images"&&m.attachments.some(a=>a.contentType?.startsWith("image/")===true))));
+ const selected=messages.filter(m=>!m.pinned&&canBulkDelete(m.createdTimestamp)&&(filter==="all"||(filter==="user"&&m.author.id===target(i))||(filter==="bots"&&m.author.bot)||(filter==="images"&&m.attachments.some(a=>a.contentType?.startsWith("image/")===true))));
  const deleted=selected.size?await ch.bulkDelete(selected,true):null;
  result="Deleted "+(deleted?.size??0)+" message(s); pinned and older messages are excluded.";
  }else{const seconds=i.options.getInteger("seconds",true);await ch.setRateLimitPerUser(seconds,auditReason(record));result="Slowmode set to "+seconds+" seconds.";}

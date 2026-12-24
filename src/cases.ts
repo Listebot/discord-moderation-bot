@@ -1,7 +1,7 @@
 import { CaseStatus, type ModerationCase, type Prisma } from "@prisma/client";
 import { Client, ChannelType, EmbedBuilder, PermissionFlagsBits } from "discord.js";
 import { db } from "./db.js";
-import { UserError, caseMarker, safeText, limitText } from "./core.js";
+import { UserError, caseMarker, safeText, limitText, isAppealable } from "./core.js";
 export async function getConfig(guildId: string) {
   return db.guildConfig.upsert({where:{guildId},create:{guildId},update:{}});
 }
@@ -24,7 +24,7 @@ export function auditReason(record:ModerationCase) { return limitText(caseMarker
 export function caseEmbed(record:ModerationCase,staff=false) {
   const color=record.status==="REVIEW"?0xed4245:record.status==="REVOKED"||record.status==="EXPIRED"?0x95a5a6:record.kind.includes("BAN")?0xed4245:record.kind.includes("WARN")?0xfee75c:0x5865f2;
   const e=new EmbedBuilder().setColor(color).setTitle(record.kind.replaceAll("_"," ")+" • Case #"+record.number)
-    .addFields({name:"Status",value:record.status,inline:true},{name:"Reason",value:safeText(record.reason)||"Not specified"},{name:"Member ID",value:record.userId,inline:true},{name:"Expires",value:record.expiresAt?"<t:"+Math.floor(record.expiresAt.getTime()/1000)+":R>":"—",inline:true})
+    .addFields({name:"Status",value:record.status,inline:true},{name:"Reason",value:limitText(safeText(record.reason),1024)||"Not specified"},{name:"Member ID",value:record.userId,inline:true},{name:"Expires",value:record.expiresAt?"<t:"+Math.floor(record.expiresAt.getTime()/1000)+":R>":"—",inline:true})
     .setTimestamp(record.createdAt).setFooter({text:"Verdict • "+record.guildId});
   if(staff)e.addFields({name:"Moderator ID",value:record.moderatorId,inline:true},{name:"Notification",value:record.notification,inline:true},{name:"Points",value:String(record.points),inline:true});
   return e;
@@ -37,11 +37,12 @@ export async function logCase(client:Client,record:ModerationCase,category=recor
     if(!channelId)return;
     const guild=await client.guilds.fetch(record.guildId);
     const ch=await guild.channels.fetch(channelId);
-    if(!ch || ch.type!==ChannelType.GuildText || ch.permissionsFor(guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel)!==false) return;
+    if(!ch || ch.type!==ChannelType.GuildText || ch.permissionsFor(guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel)!==false) throw new Error("Configured channel is missing or not private.");
     // No reasons, evidence or note contents in automatic logs.
     const embed=new EmbedBuilder().setTitle("Case #"+record.number+" • "+record.kind).setColor(0x5865f2)
-      .addFields({name:"Status",value:record.status},{name:"Member ID",value:record.userId,inline:true},{name:"Moderator ID",value:record.moderatorId,inline:true},{name:"Notification",value:record.notification}).setTimestamp();
+      .addFields({name:"Status",value:record.status},{name:"Member ID",value:record.userId,inline:true},{name:"Moderator ID",value:record.moderatorId,inline:true},{name:"Notification",value:record.notification,inline:true},{name:"Category",value:category,inline:true},{name:"Expires",value:record.expiresAt?"<t:"+Math.floor(record.expiresAt.getTime()/1000)+":F>":"—",inline:true}).setTimestamp();
     await ch.send({embeds:[embed],allowedMentions:{parse:[]}});
+    await db.caseEvent.create({data:{caseId:record.id,actorId:"SYSTEM",action:"LOG_DELIVERED",details:category}}).catch(()=>undefined);
   } catch { /* Logging failure must not turn a completed sanction into a failed one. */ 
     await db.caseEvent.create({data:{caseId:record.id,actorId:"SYSTEM",action:"LOG_FAILED",details:"Configured log delivery failed."}}).catch(()=>undefined);
   }
@@ -51,7 +52,7 @@ export async function notify(client:Client,record:ModerationCase) {
   try {
     const config=await getConfig(record.guildId);
     const user=await client.users.fetch(record.userId);
-    const message=config.locale==="es"?"Puedes consultar o apelar esta sanción usando /appeal submit. ID del servidor: ":"To appeal, use /appeal submit. Server ID: ";
+    const message=isAppealable(record.kind,record.status)?(config.locale==="es"?"Puedes apelar esta sanción usando /appeal submit. ID del servidor: ":"To appeal, use /appeal submit. Server ID: "):(config.locale==="es"?"Registro de moderación del servidor: ":"Moderation record from server: ");
     await user.send({content:message+record.guildId,embeds:[caseEmbed(record)],allowedMentions:{parse:[]}});
     notification="DELIVERED";
   } catch { /* DMs may be closed or inaccessible. */ }
@@ -59,7 +60,7 @@ export async function notify(client:Client,record:ModerationCase) {
 }
 export async function complete(client:Client,record:ModerationCase,status:CaseStatus,sendDM=true) {
   let updated=await changeCase(record,record.moderatorId,"ACTION_COMPLETED","Discord action or internal record completed.",{status});
-  if(sendDM) updated=await notify(client,updated);
+  if(sendDM){try{updated=await notify(client,updated);}catch{ /* An uncertain notification must not invalidate a successful sanction. */ }}
   await logCase(client,updated);
   return updated;
 }

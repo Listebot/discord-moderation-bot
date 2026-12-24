@@ -15,7 +15,7 @@ An open-source Discord moderation project built for precision, fairness and staf
 
 </div>
 
-> **Development status:** 0.1.0-alpha.1 source candidate. Core command paths are implemented but not yet verified by a successful build or live Discord test. No public instance is available. See [current implementation and limitations](docs/ALPHA.md).
+> **Development status:** 0.1.0-alpha.1 source candidate. Core command paths are implemented. The initial build and CI passed on commit 9221478; later changes require their own checks. Live Discord integration is not yet verified. No public instance is available. See [current implementation and limitations](docs/ALPHA.md).
 
 ## Our mission
 

@@ -21,3 +21,23 @@ export async function serial<T>(key:string,task:()=>Promise<T>):Promise<T>{
  tails.set(key,current);
  try{return await current;}finally{if(tails.get(key)===current)tails.delete(key);}
 }
+
+/** Only user-targeted actions may appear in personal histories or appeals. */
+export const disciplinaryKinds=["BAN","TEMPBAN","SOFTBAN","KICK","MUTE","TIMEOUT","WARN","VERBALWARN","VOICE_MUTE","VOICE_UNMUTE","VOICE_DISCONNECT","UNBAN","UNMUTE","UNTIMEOUT"] as const;
+export const appealableKinds=["BAN","TEMPBAN","SOFTBAN","KICK","MUTE","TIMEOUT","WARN","VERBALWARN","VOICE_MUTE","VOICE_DISCONNECT"] as const;
+export function isAppealable(kind:string,status:string):boolean {
+ return (appealableKinds as readonly string[]).includes(kind)&&["ACTIVE","COMPLETED","EXPIRED"].includes(status);
+}
+export function cleanReason(value:string):string {
+ const result=value.trim();
+ if(!result||result.length>500)throw new UserError("Enter a reason between 1 and 500 characters.");
+ return result;
+}
+export function pageOffset(page:number,size=10):number {
+ if(!Number.isInteger(page)||page<1||page>1000||!Number.isInteger(size)||size<1||size>100)throw new UserError("Invalid page.");
+ return (page-1)*size;
+}
+export function canBulkDelete(timestamp:number,now=Date.now()):boolean {
+ // Leave a small safety margin for network delays near the Discord limit.
+ return Number.isFinite(timestamp)&&timestamp<=now&&now-timestamp<14*DAY-60_000;
+}

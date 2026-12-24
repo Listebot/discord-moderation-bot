@@ -1,7 +1,7 @@
 import { CaseStatus, type ModerationCase } from "@prisma/client";
 import { ChatInputCommandInteraction, Client, Guild, PermissionFlagsBits as P, type PermissionResolvable } from "discord.js";
 import { db } from "./db.js";
-import { UserError, duration, DAY, MAX_TIMEOUT, validSnowflake, banOwned, serial } from "./core.js";
+import { UserError, duration, DAY, MAX_TIMEOUT, validSnowflake, banOwned, serial, cleanReason } from "./core.js";
 import { requirePermission,targetMember } from "./permissions.js";
 import { getConfig,getCase,openCase,changeCase,complete,auditReason,logCase,caseEmbed } from "./cases.js";
 const active=CaseStatus.ACTIVE;
@@ -10,7 +10,7 @@ const review=CaseStatus.REVIEW;
 const permissions:Record<string,PermissionResolvable>={ban:P.BanMembers,tempban:P.BanMembers,softban:P.BanMembers,unban:P.BanMembers,kick:P.KickMembers,timeout:P.ModerateMembers,untimeout:P.ModerateMembers,mute:P.ManageRoles,unmute:P.ManageRoles,warn:P.ModerateMembers,verbalwarn:P.ModerateMembers,voice_mute:P.MuteMembers,voice_unmute:P.MuteMembers,voice_disconnect:P.MoveMembers};
 export const sanctionNames=new Set(Object.keys(permissions).filter(x=>!x.startsWith("voice_")));
 export async function fetchBan(guild:Guild,id:string) {
-  try{return await guild.bans.fetch(id);}catch(e){if(typeof e==="object"&&e!==null&&"code" in e&&e.code===10026)return null;throw e;}
+  try{return await guild.bans.fetch({user:id,force:true});}catch(e){if(typeof e==="object"&&e!==null&&"code" in e&&e.code===10026)return null;throw e;}
 }
 async function closePrevious(guildId:string,userId:string,kinds:string[],actorId:string) {
   const records=await db.moderationCase.findMany({where:{guildId,userId,kind:{in:kinds},status:active}});
@@ -22,14 +22,14 @@ export async function sanction(i:ChatInputCommandInteraction,kind:string) {
   const permission=permissions[kind];
   if(!permission)throw new UserError("Unknown action.");
   requirePermission(i,permission);
-  const reason=i.options.getString("reason",true);
+  const reason=cleanReason(i.options.getString("reason",true));
   const needsConfirm=["ban","tempban","unban","kick","softban"].includes(kind);
   if(needsConfirm&&!i.options.getBoolean("confirm",true))throw new UserError("Action cancelled. Explicit confirmation is required.");
   const userId=kind==="unban"?i.options.getString("user_id",true):i.options.getUser("user",true).id;
   if(!validSnowflake(userId))throw new UserError("Invalid Discord user ID.");
   const actor=await guild.members.fetch({user:i.user.id,force:true});
   if(!actor.permissions.has(permission))throw new UserError("Your current permissions do not allow this action.");
-  const member=kind==="unban"?null:await targetMember(i,userId,permission);
+  const member=kind==="unban"?null:await targetMember(i,userId,permission,!["warn","verbalwarn"].includes(kind));
   const bot=await guild.members.fetchMe({force:true});
   if(!bot.permissions.has(permission)&&!["warn","verbalwarn"].includes(kind))throw new UserError("Bot permission missing.");
   const config=await getConfig(guild.id);
@@ -53,7 +53,13 @@ export async function sanction(i:ChatInputCommandInteraction,kind:string) {
     if(kind==="mute"&&member?.roles.cache.has(role.id))throw new UserError("Member already has the mute role.");
     if(kind==="unmute"&&!member?.roles.cache.has(role.id))throw new UserError("Member does not have the configured mute role.");
   }
-  if(kind.startsWith("voice_")&&!member?.voice.channelId)throw new UserError("Member must be connected to voice.");
+  if(kind.startsWith("voice_")){
+    if(!member?.voice.channelId)throw new UserError("Member must be connected to voice.");
+    const voice=member.voice.channel;
+    if(!voice?.permissionsFor(actor)?.has(permission)||!voice.permissionsFor(bot)?.has(permission))throw new UserError("Missing voice channel permissions.");
+    if(kind==="voice_mute"&&member.voice.serverMute)throw new UserError("Member is already server-muted.");
+    if(kind==="voice_unmute"&&!member.voice.serverMute)throw new UserError("Member is not server-muted.");
+  }
   const record=await openCase({guildId:guild.id,interactionId:i.id,userId,moderatorId:i.user.id,kind:kindUpper,reason,points,expiresAt:expiry,roleId});
   let status:CaseStatus=completed;
   try{
@@ -66,7 +72,10 @@ export async function sanction(i:ChatInputCommandInteraction,kind:string) {
       case "timeout":await member!.disableCommunicationUntil(expiry!,why);status=active;break;
       case "untimeout":await member!.timeout(null,why);await closePrevious(guild.id,userId,["TIMEOUT"],i.user.id);break;
       case "mute":await member!.roles.add(roleId!,why);status=active;break;
-      case "unmute":await member!.roles.remove(roleId!,why);await closePrevious(guild.id,userId,["MUTE"],i.user.id);break;
+      case "unmute":await member!.roles.remove(roleId!,why);{
+        const records=await db.moderationCase.findMany({where:{guildId:guild.id,userId,kind:"MUTE",roleId,status:active}});
+        for(const c of records)await changeCase(c,i.user.id,"REVERSED","Configured role removed.",{status:CaseStatus.REVOKED});
+      }break;
       case "warn":case "verbalwarn":status=active;break;
       case "voice_mute":await member!.voice.setMute(true,why);break;
       case "voice_unmute":await member!.voice.setMute(false,why);break;
@@ -89,7 +98,7 @@ export async function revoke(i:ChatInputCommandInteraction,warningOnly=false) {
   const permission=permissions[record.kind.toLowerCase()];
   if(!permission)throw new UserError("This action cannot be reversed here.");
   requirePermission(i,permission);
-  const reason=i.options.getString("reason",true);
+  const reason=cleanReason(i.options.getString("reason",true));
   const guild=i.guild;
   const actor=await guild.members.fetch({user:i.user.id,force:true});
   if(!actor.permissions.has(permission))throw new UserError("Your current permissions do not allow this action.");
@@ -101,7 +110,7 @@ export async function revoke(i:ChatInputCommandInteraction,warningOnly=false) {
     if(ban)await guild.members.unban(record.userId,why);
   }else if(record.kind==="TIMEOUT"){
     const member=await targetMember(i,record.userId,permission);
-    if(member.communicationDisabledUntilTimestamp&&(!record.expiresAt||Math.abs(member.communicationDisabledUntilTimestamp-record.expiresAt.getTime())>2000))throw new UserError("Current timeout does not match this case.");
+    if(member.isCommunicationDisabled()&&(!record.expiresAt||Math.abs((member.communicationDisabledUntilTimestamp??0)-record.expiresAt.getTime())>2000))throw new UserError("Current timeout does not match this case.");
     if(member.isCommunicationDisabled())await member.timeout(null,why);
   }else if(record.kind==="MUTE"){
     const member=await targetMember(i,record.userId,permission);
@@ -113,6 +122,7 @@ export async function revoke(i:ChatInputCommandInteraction,warningOnly=false) {
     }
   }else if(!["WARN","VERBALWARN"].includes(record.kind))throw new UserError("This action is not reversible.");
   const updated=await changeCase(record,i.user.id,"REVOKED",reason,{status:CaseStatus.REVOKED});
+  // Do not send internal staff notes or reversal reasons to the member automatically.
   await logCase(i.client,updated,"case");
   await i.editReply({embeds:[caseEmbed(updated,true)],allowedMentions:{parse:[]}});
 }
@@ -130,12 +140,21 @@ export async function expireCases(client:Client){
         }
         if(ban)await guild.members.unban(record.userId,"Verdict temporary ban expired #"+record.number);
       }
+      if(record.kind==="TIMEOUT"){
+        const guild=await client.guilds.fetch(record.guildId);
+        try{
+          const member=await guild.members.fetch({user:record.userId,force:true});
+          if(member.isCommunicationDisabled()){
+            const changed=await changeCase(record,"SYSTEM","EXPIRY_REVIEW","A timeout is still active; possible manual extension. No platform action taken.",{status:review});await logCase(client,changed);return;
+          }
+        }catch(e){if(!(typeof e==="object"&&e!==null&&"code" in e&&e.code===10007))throw e;}
+      }
       if(!["TEMPBAN","TIMEOUT","WARN","VERBALWARN"].includes(record.kind))return;
       const changed=await changeCase(record,"SYSTEM","EXPIRED","Scheduled case expiration.",{status:CaseStatus.EXPIRED});
       await logCase(client,changed);
     }catch{
       // No automatic reversal if Discord state is uncertain; operator review required.
-      await changeCase(record,"SYSTEM","EXPIRY_REVIEW","Expiry could not be verified; check the platform state.",{status:review});
+      const changed=await changeCase(record,"SYSTEM","EXPIRY_REVIEW","Expiry could not be verified; check the platform state.",{status:review});await logCase(client,changed);
     }
   });
 }

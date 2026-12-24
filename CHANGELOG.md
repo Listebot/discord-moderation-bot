@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — hardening pass
+
+- Force-refresh bans before reversals and expiry; verify timeouts and voice permissions.
+- Restrict appeals to eligible user sanctions, prevent self-review and repeated decided appeals, and use conditional appeal updates.
+- Refresh staff permissions, validate reasons and guard mute role changes.
+- Add case review queue and paginated histories.
+- Record log delivery outcomes, bound embed fields and exclude channel operations from personal histories.
+- Exclude old messages from bulk deletion and add regression tests.
+
 ## 0.1.0-alpha.1 — candidate (unverified)
 
 - Initial TypeScript runtime and Discord slash command definitions.
