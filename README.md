@@ -15,7 +15,7 @@ An open-source Discord moderation project built for precision, fairness and staf
 
 </div>
 
-> **Development status:** Pre-alpha planning. No runnable bot or public instance is available yet. The following features are specifications, not implemented functionality.
+> **Development status:** 0.1.0-alpha.1 source candidate. Core command paths are implemented but not yet verified by a successful build or live Discord test. No public instance is available. See [current implementation and limitations](docs/ALPHA.md).
 
 ## Our mission
 
@@ -54,20 +54,21 @@ TypeScript · Node.js · discord.js · PostgreSQL · Prisma · Zod · Pino · Vi
 
 ## Getting started
 
-The runtime is not implemented. To follow development:
+To prepare a local development instance (not production-ready):
 
 ```bash
 git clone https://github.com/Listebot/discord-moderation-bot.git
 cd discord-moderation-bot
 ```
 
-Read the [setup plan](docs/SETUP.md) before deploying. Never share a Discord bot token or commit a real environment file.
+Read the [development setup](docs/SETUP.md) for environment configuration, migrations, build, tests and command registration. Never share a Discord bot token or commit a real environment file.
 
 ## Documentation
 
 | Document | Purpose |
 | --- | --- |
-| [Command catalog](docs/COMMANDS.md) | Planned slash commands and groups |
+| [Alpha status](docs/ALPHA.md) | Implemented paths and remaining work |
+| [Command catalog](docs/COMMANDS.md) | Full planned slash commands and groups |
 | [FAQ](docs/FAQ.md) | Common user and staff questions |
 | [Moderation design](docs/MODERATION.md) | Cases, warnings, appeals and logs |
 | [Architecture](docs/ARCHITECTURE.md) | Modules and reliability requirements |

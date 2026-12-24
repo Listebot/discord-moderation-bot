@@ -1,0 +1,10 @@
+import {REST,Routes} from "discord.js";
+import {env} from "./config.js";
+import {commands} from "./commands.js";
+import {extraCommands} from "./extra-commands.js";
+const all=[...commands,...extraCommands];
+const rest=new REST({version:"10"}).setToken(env.DISCORD_TOKEN);
+const route=env.DISCORD_DEV_GUILD_ID?Routes.applicationGuildCommands(env.DISCORD_CLIENT_ID,env.DISCORD_DEV_GUILD_ID):Routes.applicationCommands(env.DISCORD_CLIENT_ID);
+const body=env.DISCORD_DEV_GUILD_ID?all.map(({contexts,integration_types,...c})=>c):all;
+await rest.put(route,{body});
+console.log("Registered "+all.length+" commands "+(env.DISCORD_DEV_GUILD_ID?"in development guild":"globally"));

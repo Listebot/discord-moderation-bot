@@ -1,6 +1,6 @@
 # Command reference
 
-All commands are planned; none is currently available. Names may change during implementation. Sensitive responses default to private/ephemeral where supported. Mutating operations require authorization, appropriate Discord permissions and hierarchy checks.
+This is the full planned catalog. See [ALPHA.md](ALPHA.md) for the implemented command paths; they are not yet verified in a live server. Names may change during implementation. Sensitive responses default to private/ephemeral where supported. Mutating operations require authorization, appropriate Discord permissions and hierarchy checks.
 
 | Category | Commands |
 | --- | --- |

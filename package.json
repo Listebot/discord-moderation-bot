@@ -1,0 +1,37 @@
+{
+  "name": "verdict-discord-moderation",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "description": "Open-source disciplinary moderation bot for Discord",
+  "license": "MIT",
+  "author": "Listebot",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "start": "node dist/src/index.js",
+    "register": "tsx src/register.ts",
+    "test": "vitest run",
+    "typecheck": "prisma generate && tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:deploy": "prisma migrate deploy",
+    "db:dev": "prisma migrate dev"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "discord.js": "^14.22.1",
+    "dotenv": "^16.6.1",
+    "pino": "^9.9.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "prisma": "6.19.3",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  }
+}

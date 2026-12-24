@@ -1,7 +1,7 @@
 # Frequently asked questions
 
 ## Is Verdict available now?
-No. The project is at the planning stage.
+An alpha source candidate exists, but no verified release or public instance is available. See [ALPHA.md](ALPHA.md).
 
 ## What is Verdict?
 A specialized Discord disciplinary moderation bot: warnings, sanctions, case histories, appeals, evidence, logs and staff tools.
@@ -40,4 +40,4 @@ No general message surveillance is planned. Evidence should be case-specific and
 Use GitHub Issues for non-sensitive reports. See the security policy for vulnerabilities.
 
 ## Can I host my own copy?
-That is the goal. A runnable release and setup guide will be needed first.
+Yes, once the alpha passes build and integration checks. See [SETUP.md](SETUP.md).

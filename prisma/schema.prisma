@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CaseStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  EXPIRED
+  REVOKED
+  REVIEW
+}
+enum AppealStatus {
+  SUBMITTED
+  REVIEWING
+  ACCEPTED
+  DENIED
+  WITHDRAWN
+}
+model GuildConfig {
+  guildId     String @id
+  nextCase    Int @default(0)
+  logChannel  String?
+  muteRole    String?
+  locale      String @default("en")
+  warningDays Int @default(0)
+  rules       String?
+}
+model LogRoute {
+  guildId   String
+  category  String
+  channelId String
+  @@id([guildId, category])
+}
+model ModerationCase {
+  id            String @id @default(cuid())
+  guildId       String
+  number        Int
+  interactionId String @unique
+  userId        String
+  moderatorId   String
+  kind          String
+  reason        String
+  status        CaseStatus @default(PENDING)
+  points        Int @default(0)
+  expiresAt     DateTime?
+  roleId        String?
+  notification  String @default("NOT_ATTEMPTED")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  events        CaseEvent[]
+  evidence      Evidence[]
+  appeals       Appeal[]
+  @@unique([guildId, number])
+  @@index([guildId, userId, status])
+  @@index([status, expiresAt])
+}
+model CaseEvent {
+  id        String @id @default(cuid())
+  caseId    String
+  record    ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  actorId   String
+  action    String
+  details   String
+  createdAt DateTime @default(now())
+  @@index([caseId, createdAt])
+}
+model Evidence {
+  id        String @id @default(cuid())
+  caseId    String
+  record    ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  actorId   String
+  url       String
+  label     String
+  removedAt DateTime?
+  createdAt DateTime @default(now())
+}
+model StaffNote {
+  id        String @id @default(cuid())
+  guildId   String
+  userId    String
+  actorId   String
+  body      String
+  removedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([guildId, userId])
+}
+model Appeal {
+  id         String @id @default(cuid())
+  caseId     String
+  record     ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  userId     String
+  status     AppealStatus @default(SUBMITTED)
+  statement  String
+  reviewerId String?
+  decision   String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  @@index([caseId, userId])
+}

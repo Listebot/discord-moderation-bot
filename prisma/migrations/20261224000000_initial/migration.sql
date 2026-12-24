@@ -1,0 +1,16 @@
+CREATE TYPE "CaseStatus" AS ENUM ('PENDING','ACTIVE','COMPLETED','EXPIRED','REVOKED','REVIEW');
+CREATE TYPE "AppealStatus" AS ENUM ('SUBMITTED','REVIEWING','ACCEPTED','DENIED','WITHDRAWN');
+CREATE TABLE "GuildConfig" ("guildId" TEXT PRIMARY KEY,"nextCase" INTEGER NOT NULL DEFAULT 0,"logChannel" TEXT,"muteRole" TEXT,"locale" TEXT NOT NULL DEFAULT 'en',"warningDays" INTEGER NOT NULL DEFAULT 0,"rules" TEXT);
+CREATE TABLE "LogRoute" ("guildId" TEXT NOT NULL,"category" TEXT NOT NULL,"channelId" TEXT NOT NULL,PRIMARY KEY ("guildId","category"));
+CREATE TABLE "ModerationCase" ("id" TEXT PRIMARY KEY,"guildId" TEXT NOT NULL,"number" INTEGER NOT NULL,"interactionId" TEXT NOT NULL,"userId" TEXT NOT NULL,"moderatorId" TEXT NOT NULL,"kind" TEXT NOT NULL,"reason" TEXT NOT NULL,"status" "CaseStatus" NOT NULL DEFAULT 'PENDING',"points" INTEGER NOT NULL DEFAULT 0,"expiresAt" TIMESTAMP(3),"roleId" TEXT,"notification" TEXT NOT NULL DEFAULT 'NOT_ATTEMPTED',"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"updatedAt" TIMESTAMP(3) NOT NULL);
+CREATE UNIQUE INDEX "ModerationCase_interactionId_key" ON "ModerationCase"("interactionId");
+CREATE UNIQUE INDEX "ModerationCase_guildId_number_key" ON "ModerationCase"("guildId","number");
+CREATE INDEX "ModerationCase_guildId_userId_status_idx" ON "ModerationCase"("guildId","userId","status");
+CREATE INDEX "ModerationCase_status_expiresAt_idx" ON "ModerationCase"("status","expiresAt");
+CREATE TABLE "CaseEvent" ("id" TEXT PRIMARY KEY,"caseId" TEXT NOT NULL REFERENCES "ModerationCase"("id") ON DELETE CASCADE ON UPDATE CASCADE,"actorId" TEXT NOT NULL,"action" TEXT NOT NULL,"details" TEXT NOT NULL,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX "CaseEvent_caseId_createdAt_idx" ON "CaseEvent"("caseId","createdAt");
+CREATE TABLE "Evidence" ("id" TEXT PRIMARY KEY,"caseId" TEXT NOT NULL REFERENCES "ModerationCase"("id") ON DELETE CASCADE ON UPDATE CASCADE,"actorId" TEXT NOT NULL,"url" TEXT NOT NULL,"label" TEXT NOT NULL,"removedAt" TIMESTAMP(3),"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE "StaffNote" ("id" TEXT PRIMARY KEY,"guildId" TEXT NOT NULL,"userId" TEXT NOT NULL,"actorId" TEXT NOT NULL,"body" TEXT NOT NULL,"removedAt" TIMESTAMP(3),"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX "StaffNote_guildId_userId_idx" ON "StaffNote"("guildId","userId");
+CREATE TABLE "Appeal" ("id" TEXT PRIMARY KEY,"caseId" TEXT NOT NULL REFERENCES "ModerationCase"("id") ON DELETE CASCADE ON UPDATE CASCADE,"userId" TEXT NOT NULL,"status" "AppealStatus" NOT NULL DEFAULT 'SUBMITTED',"statement" TEXT NOT NULL,"reviewerId" TEXT,"decision" TEXT,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"updatedAt" TIMESTAMP(3) NOT NULL);
+CREATE INDEX "Appeal_caseId_userId_idx" ON "Appeal"("caseId","userId");

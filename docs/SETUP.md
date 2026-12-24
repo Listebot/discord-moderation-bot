@@ -1,20 +1,21 @@
-# Setup plan
+# Development setup — alpha
 
-Verdict is not runnable yet. Do not deploy this documentation-only repository.
+Do not install this alpha in a production community until CI and integration testing pass.
 
-## Prepare
+## Requirements
 
-1. Clone or fork the repository.
-2. Create a dedicated Discord application at https://discord.com/developers/applications and a private test server.
-3. Keep its token in a local ignored environment file or hosting secret manager. Never send tokens to contributors or commit them.
-4. Prepare a development PostgreSQL instance with a dedicated least-privilege account.
-5. Use the supported Node.js version and exact dependency lockfile once the runtime foundation is committed.
-6. Copy .env.example to .env locally and fill in development-only settings when implementation is ready.
+Node.js 22.12+; npm; PostgreSQL 16 (or Docker Compose); a Discord application and a private development guild.
 
-## Discord permissions
+1. Clone the repository and run npm install.
+2. Copy .env.example to .env locally. Fill in DISCORD_TOKEN and DISCORD_CLIENT_ID from the Discord Developer Portal. Set DISCORD_DEV_GUILD_ID to your private test server. Never commit or share the token.
+3. Start a local PostgreSQL database. With Compose, set POSTGRES_PASSWORD in your local .env to a strong password and run docker compose up -d postgres. Set DATABASE_URL to match the database and URL-encode special characters in the password.
+4. Run npm run db:deploy, then npm run build and npm test. Do not continue if a check fails.
+5. Invite the bot with bot and applications.commands scopes. Grant only required permissions: Manage Messages for purge, Moderate Members for timeouts, Ban Members, Kick Members, Manage Roles for configured role mute, Manage Channels for slowmode, Mute/Move Members for voice. Grant View Channel, Send Messages and Embed Links in staff log channels. Place the bot role above target roles and below roles it should not moderate. Avoid Administrator.
+6. Run npm run register (development guild commands). Then npm start.
+7. Use /setup and /config logs, /config warnings, /config rules. Test every sanction and its reversal with consenting test accounts.
 
-Grant only permissions needed for enabled moderation features; avoid Administrator by default. Place the bot role appropriately. Enable privileged intents only if an implemented feature needs them and applicable Discord requirements are met.
+For global registration (including planned DM appeal paths), remove DISCORD_DEV_GUILD_ID and run npm run register. This replaces the application's global command definitions; use a separate development application. Remove old test-guild commands separately if necessary.
 
-## Production checklist
+Run only one bot instance. Use a persistent PostgreSQL database. Dockerfile is provided, but requires a separately migrated database and secrets injected at runtime. No hosting is configured.
 
-Review migrations and backups, permissions, rate limits, scheduled job recovery, data retention, private log routing, alerting, privacy disclosures and support process. Confirm actual deployment commands after implementation.
+See [ALPHA.md](ALPHA.md) for limitations.
