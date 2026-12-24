@@ -1,2 +1,91 @@
-# discord-moderation-bot
-Verdict is an advanced, open-source Discord moderation framework built for precision, fairness, and accountability. Featuring comprehensive disciplinary actions, intelligent warning systems, case management, appeals, evidence tracking, detailed audit logs, and fully customizable staff tools.
+<div align="center">
+
+# Verdict
+
+**Moderation without compromise. Justice with accountability.**
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Status](https://img.shields.io/badge/status-in%20development-orange)
+![Platform](https://img.shields.io/badge/platform-Discord-5865F2)
+![Languages](https://img.shields.io/badge/languages-EN%20%2F%20ES-blue)
+
+An open-source Discord moderation project built for precision, fairness and staff accountability.
+
+[Features](#planned-features) · [Commands](docs/COMMANDS.md) · [FAQ](docs/FAQ.md) · [Roadmap](docs/ROADMAP.md) · [Contribute](CONTRIBUTING.md)
+
+</div>
+
+> **Development status:** Pre-alpha planning. No runnable bot or public instance is available yet. The following features are specifications, not implemented functionality.
+
+## Our mission
+
+Verdict aims to provide a complete disciplinary workflow, from the first verbal warning to an appeal resolution. It is intentionally focused on moderation, not anti-raid, anti-nuke, economy, music, leveling or unrelated automation.
+
+## Planned features
+
+| Module | Capabilities |
+| --- | --- |
+| Sanctions | Ban, temporary ban, unban, softban, kick, role mute, timeout, voice moderation |
+| Warnings | Verbal and formal warnings, configurable severity, expiration and infraction points |
+| Cases | Server-scoped case numbers, status, reason, duration, search and immutable revision history |
+| Evidence | Restricted attachments, message context menus, private staff notes |
+| Appeals | Submission, review, assignment, information requests, decisions and status |
+| Logs | Dedicated sanction, warning, purge, case, appeal, evidence, configuration and audit channels |
+| Channels | Filtered purge, lock, unlock, slowmode, hide and restore |
+| Staff | Role-based permissions, hierarchy checks, confirmations, optional dual approval |
+| Notifications | Private sanction notices, delivery status and appeal instructions |
+| Reports | Member reports, staff assignment and resolution tracking |
+| Analytics | Case counts, review times, revocations and aggregate statistics |
+| Information | Interactive help, FAQ, botinfo, rules, status, support and changelog |
+| Configuration | Per-server settings, templates, retention, language and escalation |
+
+## Design principles
+
+- Every disciplinary action has an accountable actor, reason, status and case reference.
+- Revocation does not silently erase the audit history.
+- Private evidence and staff notes stay private.
+- Severe automatic escalation is opt-in and can require human approval.
+- Least-privilege permissions and server isolation are mandatory.
+- No punishment quotas or incentives for excessive moderation.
+
+## Planned technical stack
+
+TypeScript · Node.js · discord.js · PostgreSQL · Prisma · Zod · Pino · Vitest · Docker · GitHub Actions.
+
+## Getting started
+
+The runtime is not implemented. To follow development:
+
+```bash
+git clone https://github.com/Listebot/discord-moderation-bot.git
+cd discord-moderation-bot
+```
+
+Read the [setup plan](docs/SETUP.md) before deploying. Never share a Discord bot token or commit a real environment file.
+
+## Documentation
+
+| Document | Purpose |
+| --- | --- |
+| [Command catalog](docs/COMMANDS.md) | Planned slash commands and groups |
+| [FAQ](docs/FAQ.md) | Common user and staff questions |
+| [Moderation design](docs/MODERATION.md) | Cases, warnings, appeals and logs |
+| [Architecture](docs/ARCHITECTURE.md) | Modules and reliability requirements |
+| [Setup](docs/SETUP.md) | Development and deployment preparation |
+| [Roadmap](docs/ROADMAP.md) | Development milestones |
+| [Privacy design](PRIVACY.md) | Planned data handling |
+| [Security](SECURITY.md) | Responsible disclosure |
+| [Contributing](CONTRIBUTING.md) | Contribution workflow |
+| [Changelog](CHANGELOG.md) | Project changes |
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Please do not post tokens, private messages or real moderation records in public issues.
+
+## Credits & license
+
+Created by [Listebot](https://github.com/Listebot), with future community contributors.
+
+Copyright © 2026 Listebot. Released under the [MIT License](LICENSE). You may copy, modify, distribute and sell the software provided that the copyright and permission notices are retained in copies or substantial portions. Attribution in a bot's user interface is appreciated but is not required by MIT.
+
+Verdict is an independent community project and is not affiliated with Discord.
