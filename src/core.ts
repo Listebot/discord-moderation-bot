@@ -12,7 +12,7 @@ export function duration(value:string,max=365*DAY):number {
 export function limitText(value:string,length=1900):string{return value.length>length?value.slice(0,length-1)+"…":value;}
 export function safeText(value:string):string{return value.replace(/@/g,"@\u200b").replace(/[`*_~|>]/g,"\\$&");}
 export function caseMarker(guildId:string,number:number):string{return "[Verdict "+guildId+" #"+number+"]";}
-export function banOwned(reason:string|null,guildId:string,number:number):boolean{return reason?.startsWith(caseMarker(guildId,number)+" ")===true;}
+export function banOwned(reason:string|null|undefined,guildId:string,number:number):boolean{return reason?.startsWith(caseMarker(guildId,number)+" ")===true;}
 export function validSnowflake(value:string):boolean{return /^\d{17,20}$/.test(value);}
 const tails=new Map<string,Promise<unknown>>();
 export async function serial<T>(key:string,task:()=>Promise<T>):Promise<T>{
