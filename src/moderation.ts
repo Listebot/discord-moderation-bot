@@ -27,6 +27,8 @@ export async function sanction(i:ChatInputCommandInteraction,kind:string) {
   if(needsConfirm&&!i.options.getBoolean("confirm",true))throw new UserError("Action cancelled. Explicit confirmation is required.");
   const userId=kind==="unban"?i.options.getString("user_id",true):i.options.getUser("user",true).id;
   if(!validSnowflake(userId))throw new UserError("Invalid Discord user ID.");
+  const actor=await guild.members.fetch({user:i.user.id,force:true});
+  if(!actor.permissions.has(permission))throw new UserError("Your current permissions do not allow this action.");
   const member=kind==="unban"?null:await targetMember(i,userId,permission);
   const bot=await guild.members.fetchMe({force:true});
   if(!bot.permissions.has(permission)&&!["warn","verbalwarn"].includes(kind))throw new UserError("Bot permission missing.");
@@ -47,6 +49,7 @@ export async function sanction(i:ChatInputCommandInteraction,kind:string) {
     const role=roleId?await guild.roles.fetch(roleId):null;
     const actor=await guild.members.fetch(i.user.id);
     if(!role||role.id===guild.id||role.managed||!role.editable||(actor.id!==guild.ownerId&&actor.roles.highest.comparePositionTo(role)<=0))throw new UserError("Configure an editable dedicated mute role below your role and the bot.");
+    if(kind==="mute"&&role.permissions.bitfield!==0n)throw new UserError("The mute role now grants guild permissions. Configure a safe role before using it.");
     if(kind==="mute"&&member?.roles.cache.has(role.id))throw new UserError("Member already has the mute role.");
     if(kind==="unmute"&&!member?.roles.cache.has(role.id))throw new UserError("Member does not have the configured mute role.");
   }
@@ -88,6 +91,9 @@ export async function revoke(i:ChatInputCommandInteraction,warningOnly=false) {
   requirePermission(i,permission);
   const reason=i.options.getString("reason",true);
   const guild=i.guild;
+  const actor=await guild.members.fetch({user:i.user.id,force:true});
+  if(!actor.permissions.has(permission))throw new UserError("Your current permissions do not allow this action.");
+  if(record.kind.includes("WARN")&&record.moderatorId!==i.user.id&&!actor.permissions.has(P.ManageGuild))throw new UserError("Only the issuer or a server manager can revoke this warning.");
   const why="Verdict revoke #"+record.number+": "+reason.slice(0,400);
   if(["BAN","TEMPBAN"].includes(record.kind)){
     const ban=await fetchBan(guild,record.userId);
@@ -99,7 +105,12 @@ export async function revoke(i:ChatInputCommandInteraction,warningOnly=false) {
     if(member.isCommunicationDisabled())await member.timeout(null,why);
   }else if(record.kind==="MUTE"){
     const member=await targetMember(i,record.userId,permission);
-    if(record.roleId&&member.roles.cache.has(record.roleId))await member.roles.remove(record.roleId,why);
+    if(record.roleId&&member.roles.cache.has(record.roleId)){
+      const role=await guild.roles.fetch(record.roleId);
+      const actor=await guild.members.fetch({user:i.user.id,force:true});
+      if(!role||!role.editable||(actor.id!==guild.ownerId&&actor.roles.highest.comparePositionTo(role)<=0))throw new UserError("The original mute role is no longer manageable by you and the bot.");
+      await member.roles.remove(role.id,why);
+    }
   }else if(!["WARN","VERBALWARN"].includes(record.kind))throw new UserError("This action is not reversible.");
   const updated=await changeCase(record,i.user.id,"REVOKED",reason,{status:CaseStatus.REVOKED});
   await logCase(i.client,updated,"case");

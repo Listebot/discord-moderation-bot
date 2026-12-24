@@ -16,6 +16,8 @@ Node.js 22.12+; npm; PostgreSQL 16 (or Docker Compose); a Discord application an
 
 For global registration (including planned DM appeal paths), remove DISCORD_DEV_GUILD_ID and run npm run register. This replaces the application's global command definitions; use a separate development application. Remove old test-guild commands separately if necessary.
 
+For /purge images, enable Message Content in Discord Developer Portal only if permitted and necessary, and set ENABLE_MESSAGE_CONTENT=true locally. Other commands do not require this privileged intent.
+
 Run only one bot instance. Use a persistent PostgreSQL database. Dockerfile is provided, but requires a separately migrated database and secrets injected at runtime. No hosting is configured.
 
 See [ALPHA.md](ALPHA.md) for limitations.

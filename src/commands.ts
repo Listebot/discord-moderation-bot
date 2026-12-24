@@ -65,7 +65,7 @@ export const commands = [
     sub("all","Delete recent messages",[int("count","Maximum messages to inspect",1,100),confirm]),
     sub("user","Delete recent messages by a user",[user,int("count","Maximum messages to inspect",1,100),confirm]),
     sub("bots","Delete recent bot messages",[int("count","Maximum messages to inspect",1,100),confirm]),
-    sub("images","Delete messages with attachments",[int("count","Maximum messages to inspect",1,100),confirm])
+    sub("images","Delete recent messages with image attachments",[int("count","Maximum messages to inspect",1,100),confirm])
   ],P.ManageMessages),
   command("slowmode","Set channel slowmode",[int("seconds","Seconds between messages",0,21600)],P.ManageChannels),
   command("voice","Moderate a connected voice member",[

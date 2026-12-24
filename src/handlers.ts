@@ -191,12 +191,13 @@ async function channelAction(i:ChatInputCommandInteraction){
  if(!ch.permissionsFor(actor)?.has(permission)||!ch.permissionsFor(bot)?.has(purge?[P.ManageMessages,P.ReadMessageHistory,P.ViewChannel]:[P.ManageChannels,P.ViewChannel]))throw new UserError("Missing channel permissions.");
  if(purge&&!i.options.getBoolean("confirm",true))throw new UserError("Confirmation required.");
  const filter=purge?sub(i):"slowmode";
+ if(filter==="images"&&env.ENABLE_MESSAGE_CONTENT!=="true")throw new UserError("Attachment filtering requires the Message Content intent. Enable it only if permitted and necessary.");
  const record=await openCase({guildId:g.id,userId:purge&&filter==="user"?target(i):i.user.id,moderatorId:i.user.id,interactionId:i.id,kind:purge?"PURGE":"SLOWMODE",reason:"Channel "+ch.id+" • "+filter});
  let result:string;
  try{
  if(purge){
  const messages=await ch.messages.fetch({limit:i.options.getInteger("count",true)});
- const selected=messages.filter(m=>!m.pinned&&(filter==="all"||(filter==="user"&&m.author.id===target(i))||(filter==="bots"&&m.author.bot)||(filter==="images"&&m.attachments.size>0)));
+ const selected=messages.filter(m=>!m.pinned&&(filter==="all"||(filter==="user"&&m.author.id===target(i))||(filter==="bots"&&m.author.bot)||(filter==="images"&&m.attachments.some(a=>a.contentType?.startsWith("image/")===true))));
  const deleted=selected.size?await ch.bulkDelete(selected,true):null;
  result="Deleted "+(deleted?.size??0)+" message(s); pinned and older messages are excluded.";
  }else{const seconds=i.options.getInteger("seconds",true);await ch.setRateLimitPerUser(seconds,auditReason(record));result="Slowmode set to "+seconds+" seconds.";}

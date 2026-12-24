@@ -6,7 +6,7 @@ import {dispatch,interactionGuild} from "./handlers.js";
 import {expireCases} from "./moderation.js";
 import {UserError,serial} from "./core.js";
 const logger=pino({level:env.LOG_LEVEL});
-const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildVoiceStates,GatewayIntentBits.DirectMessages],partials:[Partials.Channel]});
+const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildVoiceStates,GatewayIntentBits.DirectMessages,...(env.ENABLE_MESSAGE_CONTENT==="true"?[GatewayIntentBits.MessageContent]:[])],partials:[Partials.Channel]});
 let timer:ReturnType<typeof setInterval>|undefined;
 let ticking=false;
 async function tick(){

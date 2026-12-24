@@ -19,6 +19,7 @@ The source code is an initial runnable candidate, **not a verified release**. Ty
 ## Important limitations
 
 - Alpha uses native Discord permissions, not custom staff role policies or two-person approvals.
+- Image purge requires ENABLE_MESSAGE_CONTENT=true and the corresponding privileged intent enabled/approved in Discord; disabled by default.
 - No massban, tempmute, automatic points escalation, points adjustment, report workflow, export, dashboard, buttons or context menu commands yet.
 - No native-event reconciliation, automated retention/deletion, full localization, evidence file storage or reliable log retry; do not store real member records until privacy and security requirements are reviewed.
 - Role mute needs manual channel denies, and other role or channel permissions can defeat the restriction. Use native timeout where possible.
