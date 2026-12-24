@@ -8,6 +8,7 @@
 - Add case review queue and paginated histories.
 - Record log delivery outcomes, bound embed fields and exclude channel operations from personal histories.
 - Exclude old messages from bulk deletion and add regression tests.
+- Validate Discord command definitions and run isolated PostgreSQL integration tests in CI.
 
 ## 0.1.0-alpha.1 — candidate (unverified)
 
